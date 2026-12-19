@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Practical 10 - Simple Calculator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: #f8fafc;
+        }
+
+        .calculator {
+            width: 100%;
+            max-width: 360px;
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+        }
+
+        .display {
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            overflow: hidden;
+        }
+
+        .expression {
+            min-height: 20px;
+            font-size: 0.9rem;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .output {
+            margin-top: 6px;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        button {
+            padding: 16px 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background-color: #334155;
+            color: #f8fafc;
+            transition: background-color 0.15s ease, transform 0.08s ease;
+        }
+
+        button:hover {
+            background-color: #475569;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        .btn-util {
+            background-color: #475569;
+            color: #e2e8f0;
+        }
+
+        .btn-operator {
+            background-color: #2563eb;
+            color: #ffffff;
+        }
+
+        .btn-operator:hover {
+            background-color: #3b82f6;
+        }
+
+        .btn-equals {
+            background-color: #0ea5e9;
+            color: #0f172a;
+            grid-column: span 2;
+        }
+
+        .btn-equals:hover {
+            background-color: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+
+    <main class="calculator" aria-label="Simple Calculator">
+        <div class="display" aria-live="polite">
+            <div id="expression" class="expression"></div>
+            <div id="output" class="output">0</div>
+        </div>
+
+        <div class="keypad">
+            <button type="button" class="btn-util" data-action="clear">C</button>
+            <button type="button" class="btn-util" data-action="delete">DEL</button>
+            <button type="button" class="btn-operator" data-operator="/">/</button>
+            <button type="button" class="btn-operator" data-operator="*">*</button>
+
+            <button type="button" data-digit="7">7</button>
+            <button type="button" data-digit="8">8</button>
+            <button type="button" data-digit="9">9</button>
+            <button type="button" class="btn-operator" data-operator="-">-</button>
+
+            <button type="button" data-digit="4">4</button>
+            <button type="button" data-digit="5">5</button>
+            <button type="button" data-digit="6">6</button>
+            <button type="button" class="btn-operator" data-operator="+">+</button>
+
+            <button type="button" data-digit="1">1</button>
+            <button type="button" data-digit="2">2</button>
+            <button type="button" data-digit="3">3</button>
+            <button type="button" data-digit=".">.</button>
+
+            <button type="button" data-digit="0">0</button>
+            <button type="button" class="btn-equals" data-action="equals">=</button>
+        </div>
+    </main>
+
+    <script>
+        const expressionEl = document.getElementById('expression');
+        const outputEl = document.getElementById('output');
+        const keypadEl = document.querySelector('.keypad');
+
+        let currentValue = '0';
+        let previousValue = null;
+        let operator = null;
+        let shouldResetScreen = false;
+
+        function updateDisplay() {
+            outputEl.textContent = currentValue;
+            expressionEl.textContent = operator && previousValue !== null
+                ? `${previousValue} ${operator}`
+                : '';
+        }
+
+        function appendDigit(digit) {
+            if (shouldResetScreen || currentValue === 'Error') {
+                currentValue = digit === '.' ? '0.' : digit;
+                shouldResetScreen = false;
+                updateDisplay();
+                return;
+            }
+
+            if (digit === '.' && currentValue.includes('.')) {
+                return;
+            }
+
+            currentValue = currentValue === '0' && digit !== '.'
+                ? digit
+                : currentValue + digit;
+            updateDisplay();
+        }
+
+        function calculate(a, b, op) {
+            const numA = parseFloat(a);
+            const numB = parseFloat(b);
+
+            if (Number.isNaN(numA) || Number.isNaN(numB)) return 'Error';
+            if (op === '+') return String(roundResult(numA + numB));
+            if (op === '-') return String(roundResult(numA - numB));
+            if (op === '*') return String(roundResult(numA * numB));
+            if (op === '/') {
+                if (numB === 0) return 'Error';
+                return String(roundResult(numA / numB));
+            }
+            return currentValue;
+        }
+
+        function roundResult(value) {
+            return Math.round((value + Number.EPSILON) * 1e10) / 1e10;
+        }
+
+        function chooseOperator(nextOperator) {
+            if (currentValue === 'Error') {
+                clearAll();
+                return;
+            }
+
+            if (operator && !shouldResetScreen && previousValue !== null) {
+                const result = calculate(previousValue, currentValue, operator);
+                currentValue = result;
+                previousValue = result === 'Error' ? null : result;
+            } else {
+                previousValue = currentValue;
+            }
+
+            operator = currentValue === 'Error' ? null : nextOperator;
+            shouldResetScreen = true;
+            updateDisplay();
+        }
+
+        function evaluate() {
+            if (!operator || previousValue === null || shouldResetScreen) {
+                return;
+            }
+            const result = calculate(previousValue, currentValue, operator);
+            expressionEl.textContent = `${previousValue} ${operator} ${currentValue} =`;
+            currentValue = result;
+            previousValue = null;
+            operator = null;
+            shouldResetScreen = true;
+            outputEl.textContent = currentValue;
+        }
+
+        function clearAll() {
+            currentValue = '0';
+            previousValue = null;
+            operator = null;
+            shouldResetScreen = false;
+            updateDisplay();
+        }
+
+        function deleteLast() {
+            if (shouldResetScreen || currentValue === 'Error') {
+                clearAll();
+                return;
+            }
+            currentValue = currentValue.length > 1 ? currentValue.slice(0, -1) : '0';
+            updateDisplay();
+        }
+
+        keypadEl.addEventListener('click', (event) => {
+            const btn = event.target.closest('button');
+            if (!btn) return;
+
+            if (btn.dataset.digit) appendDigit(btn.dataset.digit);
+            else if (btn.dataset.operator) chooseOperator(btn.dataset.operator);
+            else if (btn.dataset.action === 'clear') clearAll();
+            else if (btn.dataset.action === 'delete') deleteLast();
+            else if (btn.dataset.action === 'equals') evaluate();
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if ((event.key >= '0' && event.key <= '9') || event.key === '.') {
+                appendDigit(event.key);
+            } else if (['+', '-', '*', '/'].includes(event.key)) {
+                chooseOperator(event.key);
+            } else if (event.key === 'Enter' || event.key === '=') {
+                event.preventDefault();
+                evaluate();
+            } else if (event.key === 'Backspace') {
+                deleteLast();
+            } else if (event.key === 'Escape') {
+                clearAll();
+            }
+        });
+
+        updateDisplay();
+    </script>
+
+</body>
+</html>
